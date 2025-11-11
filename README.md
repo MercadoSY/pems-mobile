@@ -1,5 +1,5 @@
 <div align="center">  
-<img src="./public/banner.webp" alt="PEMS Banner" width="100%">  
+<img src="./assets/banner.webp" alt="PEMS Banner" width="100%">  
 </div>  
 <br />  
 <div align="center">  

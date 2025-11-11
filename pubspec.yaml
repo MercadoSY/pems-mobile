@@ -1,0 +1,71 @@
+name: pems
+description: "A new Flutter project."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.6.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  flutter_thingspeak: ^1.1.0
+  http: ^1.3.0
+  intl: ^0.19.0
+  hive: ^2.2.3
+  path_provider: ^2.1.2
+  hive_flutter: ^1.1.0
+  fl_chart: ^0.70.2
+  firebase_core: ^3.13.0
+  firebase_messaging: ^15.2.5
+  cloud_firestore: ^5.6.6
+  flutter_svg: ^2.1.0
+  animations: ^2.0.11
+  provider: ^6.1.5
+  firebase_auth: ^5.5.4
+  shared_preferences: ^2.5.3
+  url_launcher: ^6.3.1
+  rxdart: ^0.28.0
+  marquee: ^2.3.0
+  flutter_launcher_icons: ^0.14.4
+  flutter_local_notifications: ^19.4.1
+  cloud_functions: ^5.6.2
+  country_code_picker: ^3.4.0
+  firebase_auth_platform_interface: ^7.7.3
+
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  device_preview: ^1.2.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/
+  
+  # APPLY FONTS TO USE
+  fonts:
+    - family: Poppins
+      fonts:
+        - asset: assets/fonts/Poppins-Regular.ttf
+        - asset: assets/fonts/Poppins-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Poppins-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Poppins-Black.ttf
+          weight: 900
+    - family: Montserrat
+      fonts:
+        - asset: assets/fonts/Montserrat-Regular.ttf
+
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: true
+  image_path: "assets/appIcon.png"
+  min_sdk_android: 21 # optional
+  adaptive_icon_background: "#008c2f" # Set your desired background color here
+  adaptive_icon_foreground: "assets/appIcon.png" # Path to your foreground image
+  adaptive_icon_foreground_inset: 27

@@ -1,0 +1,38 @@
+{
+  "project_info": {
+    "project_number": "168805998773",
+    "project_id": "flutter-pems",
+    "storage_bucket": "flutter-pems.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:168805998773:android:85d2787daae1ba5e4ddefc",
+        "android_client_info": {
+          "package_name": "com.example.pems"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "168805998773-o8l5vvs57n3o7iieoahfjmb0jdenli8t.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.pems",
+            "certificate_hash": "a15903338cf03eb4be80a31592b0e2bb476ae11e"
+          }
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDGTBIiP4E_f5rcNPIDns98SOccsHGlDQ4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

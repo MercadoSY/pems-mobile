@@ -7,9 +7,9 @@
 <img src="https://img.shields.io/badge/Firebase-11.8.1-orange?style=for-the-badge&logo=firebase" alt="Firebase">  
 <br />  
 <br />  
-<a href="https://mobile-pems.vercel.app/"><strong>Website (for iOS/Desktop)</strong></a>  
+<a href="https://mobile-pems.vercel.app/"><strong>Web App (for iOS/Desktop)</strong></a>  
 <span>&nbsp;&nbsp;•&nbsp;&nbsp;</span>  
-<a href="#"><strong>Download APK (for Android)</strong></a>  
+<a href="https://github.com/MercadoSY/pems-mobile/releases/latest"><strong>Download APK (for Android)</strong></a>  
 </div>  
 
 <br />  
@@ -78,7 +78,7 @@ The repository for the companion web application (for admins) can be found below
 
 This application is available through:
 
--   **Android**: A native experience is available by downloading the latest APK from [**Releases**](#).
+-   **Android**: A native experience is available by downloading the latest APK from [**Releases**](https://github.com/MercadoSY/pems-mobile/releases/latest).
     
 -   **Web (iOS & Desktop)**: For all other platforms, the application is deployed as a [**Web App**](https://mobile-pems.vercel.app/).
     

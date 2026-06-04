@@ -6,6 +6,7 @@ import 'package:pems/models/channel_config.dart';
 import 'package:pems/providers/channel_provider.dart';
 import 'package:pems/providers/navigation_provider.dart';
 import 'package:pems/services/auth_service.dart';
+import 'package:pems/services/history_service.dart';
 import 'package:pems/widgets/modals/alert_analysis_modal.dart';
 import 'package:pems/widgets/titlewithbutton.dart';
 import 'package:pems/widgets/alerts.dart';
@@ -23,6 +24,8 @@ class UserAlert {
   final String type;
   final bool isAcknowledge;
   final List<String>? actionTaken;
+  final String? acknowledgedBy;
+  final List<UserAlert> olderAlerts;
 
   UserAlert({
     required this.branchId,
@@ -33,6 +36,8 @@ class UserAlert {
     required this.type,
     required this.isAcknowledge,
     this.actionTaken,
+    this.acknowledgedBy,
+    this.olderAlerts = const [],
   });
 
   factory UserAlert.fromMap(String branchDocId, String poultryHouseKey, Map<String, dynamic> data) {
@@ -45,6 +50,24 @@ class UserAlert {
       type: data['type']?.toString() ?? data['warning']?.toString() ?? 'unknown',
       isAcknowledge: data['isAcknowledge'] as bool? ?? false,
       actionTaken: data['actionTaken'] != null ? List<String>.from(data['actionTaken']) : null,
+      acknowledgedBy: data['acknowledgedBy']?.toString(),
+    );
+  }
+
+  UserAlert copyWith({
+    List<UserAlert>? olderAlerts,
+  }) {
+    return UserAlert(
+      branchId: branchId,
+      poultryHouseId: poultryHouseId,
+      alertData: alertData,
+      message: message,
+      timestamp: timestamp,
+      type: type,
+      isAcknowledge: isAcknowledge,
+      actionTaken: actionTaken,
+      acknowledgedBy: acknowledgedBy,
+      olderAlerts: olderAlerts ?? this.olderAlerts,
     );
   }
 
@@ -131,16 +154,33 @@ class _AlertLogsPageState extends State<AlertLogsPage> {
       
       _allUserAlerts = allUserAlerts;
 
-      // Separate, sort, limit, and combine alerts.
       final unacknowledgedAlerts = allUserAlerts.where((a) => !a.isAcknowledge).toList();
       final acknowledgedAlerts = allUserAlerts.where((a) => a.isAcknowledge).toList();
 
+      // Sort unacknowledged by newest first
       unacknowledgedAlerts.sort((a, b) => b.timestamp.compareTo(a.timestamp));
       acknowledgedAlerts.sort((a, b) => b.timestamp.compareTo(a.timestamp));
 
+      // Group unacknowledged alerts to auto-supersede similar ones
+      final Map<String, UserAlert> groupedActiveAlerts = {};
+      final List<UserAlert> unacknowledgedGroupedList = [];
+
+      for (var alert in unacknowledgedAlerts) {
+        final key = '${alert.branchId}-${alert.poultryHouseId}-${alert.type}';
+        if (!groupedActiveAlerts.containsKey(key)) {
+          // First one is the newest (since it's sorted descending)
+          final groupedAlert = alert.copyWith(olderAlerts: <UserAlert>[]);
+          groupedActiveAlerts[key] = groupedAlert;
+          unacknowledgedGroupedList.add(groupedAlert);
+        } else {
+          // Add to the newest alert's olderAlerts list
+          groupedActiveAlerts[key]!.olderAlerts.add(alert);
+        }
+      }
+
       final limitedAcknowledged = acknowledgedAlerts.take(10).toList();
 
-      return [...unacknowledgedAlerts, ...limitedAcknowledged];
+      return [...unacknowledgedGroupedList, ...limitedAcknowledged];
     }).handleError((error, stackTrace) {
       dev_log.log("AlertLogsPage: Error in _alertsStream: $error", error: error, stackTrace: stackTrace, name: 'FirestoreStream');
       return <UserAlert>[];
@@ -202,6 +242,29 @@ class _AlertLogsPageState extends State<AlertLogsPage> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (alert.olderAlerts.isNotEmpty)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 16),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.amber.shade100,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.amber.shade300),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.info_outline, color: Colors.amber.shade900, size: 20),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Acknowledging this alert will automatically close ${alert.olderAlerts.length} older pending ${alert.type} alert(s) for this house.',
+                                style: TextStyle(color: Colors.amber.shade900, fontSize: 13),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     const Text('Select all actions taken to resolve this issue:'),
                     const SizedBox(height: 16),
                     ...actions.map((action) => CheckboxListTile(
@@ -237,7 +300,7 @@ class _AlertLogsPageState extends State<AlertLogsPage> {
     );
   }
 
-  // Prompts for action and marks a specific alert as acknowledged in Firestore.
+  // Prompts for action and marks a specific alert (and similar older alerts) as acknowledged.
   Future<void> _promptForAcknowledgeAction(BuildContext context, UserAlert alertToAcknowledge) async {
     if (!context.mounted) return;
     final alertId = alertToAcknowledge.uniqueId;
@@ -256,6 +319,11 @@ class _AlertLogsPageState extends State<AlertLogsPage> {
 
     dev_log.log("Acknowledging alert for branch ${alertToAcknowledge.branchId} with actions: ${selectedActions.join(', ')}", name: 'AcknowledgeAlert');
     final DocumentReference branchDocRef = FirebaseFirestore.instance.collection('poultryHouses').doc(alertToAcknowledge.branchId);
+    
+    final currentUserName = _currentUser?.name ?? _currentUser?.id ?? 'Unknown User';
+    final currentUserId = _currentUser?.id ?? 'System';
+
+    int supersededCount = 0;
 
     try {
       await FirebaseFirestore.instance.runTransaction((transaction) async {
@@ -269,13 +337,33 @@ class _AlertLogsPageState extends State<AlertLogsPage> {
         final List<dynamic> alerts = List<dynamic>.from(poultryHouse['alerts'] as List<dynamic>? ?? []);
 
         bool alertFoundAndUpdated = false;
+        supersededCount = 0;
+
         final List<Map<String, dynamic>> updatedAlerts = alerts.map((alert) {
-          if (alert is Map<String, dynamic> && alert['timestamp'] == alertToAcknowledge.timestamp && alert['message'] == alertToAcknowledge.message) {
-            final updatedAlert = Map<String, dynamic>.from(alert);
-            updatedAlert['isAcknowledge'] = true;
-            updatedAlert['actionTaken'] = selectedActions;
-            alertFoundAndUpdated = true;
-            return updatedAlert;
+          if (alert is Map<String, dynamic>) {
+            // Is exact match?
+            if (alert['timestamp'] == alertToAcknowledge.timestamp && alert['message'] == alertToAcknowledge.message) {
+              if (alert['isAcknowledge'] != true) {
+                final updatedAlert = Map<String, dynamic>.from(alert);
+                updatedAlert['isAcknowledge'] = true;
+                updatedAlert['actionTaken'] = selectedActions;
+                updatedAlert['acknowledgedBy'] = currentUserName;
+                alertFoundAndUpdated = true;
+                return updatedAlert;
+              }
+              return alert;
+            }
+
+            // Is older unacknowledged match of the same type? (Auto supersede)
+            String alertType = alert['type']?.toString() ?? alert['warning']?.toString() ?? 'unknown';
+            if (alert['isAcknowledge'] != true && alertType == alertToAcknowledge.type) {
+              supersededCount++;
+              final updatedAlert = Map<String, dynamic>.from(alert);
+              updatedAlert['isAcknowledge'] = true;
+              updatedAlert['actionTaken'] = ["No actions taken"];
+              updatedAlert['acknowledgedBy'] = "$currentUserName (Auto)";
+              return updatedAlert;
+            }
           }
           return alert as Map<String, dynamic>;
         }).toList();
@@ -287,6 +375,14 @@ class _AlertLogsPageState extends State<AlertLogsPage> {
           dev_log.log("Alert to acknowledge not found in transaction.", name: 'AcknowledgeAlert');
         }
       });
+
+      // History Logging
+      String actionsString = selectedActions.join(', ');
+      String historyLog = 'Acknowledged ${alertToAcknowledge.type} alert ("${alertToAcknowledge.message}") for house "${alertToAcknowledge.poultryHouseId}" in branch "${alertToAcknowledge.branchId}". Actions taken: $actionsString';
+      if (supersededCount > 0) {
+        historyLog += ' (Automatically superseded $supersededCount older ${alertToAcknowledge.type} alert(s)).';
+      }
+      await HistoryService.logAction(historyLog, currentUserId, type: 'Update');
 
       if (context.mounted) {
         _showSnackBar(context, 'Alert acknowledged successfully!');
@@ -395,6 +491,7 @@ class _AlertLogsPageState extends State<AlertLogsPage> {
                               alertDate: userAlert.formattedDate,
                               alertType: userAlert.type,
                               isAcknowledged: userAlert.isAcknowledge,
+                              olderAlertsCount: userAlert.olderAlerts.length,
                               onAcknowledge: () => _promptForAcknowledgeAction(context, userAlert),
                               onAnalyze: () => _showAnalysisModal(context, userAlert),
                               isAcknowledging: isAcknowledging,
@@ -440,6 +537,7 @@ class _AlertLogsPageState extends State<AlertLogsPage> {
                               alertType: userAlert.type,
                               isAcknowledged: userAlert.isAcknowledge,
                               actionTaken: userAlert.actionTaken,
+                              acknowledgedBy: userAlert.acknowledgedBy,
                               // No onAnalyze callback passed here to make it non-clickable
                             ),
                           );

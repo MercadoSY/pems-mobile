@@ -9,9 +9,11 @@ class AlertWidget extends StatelessWidget {
   final String branchName;
   final bool isAcknowledged;
   final bool isAcknowledging;
+  final int olderAlertsCount;
   final VoidCallback? onAcknowledge;
   final VoidCallback? onAnalyze;
   final List<String>? actionTaken;
+  final String? acknowledgedBy;
 
   const AlertWidget({
     Key? key,
@@ -23,7 +25,9 @@ class AlertWidget extends StatelessWidget {
     this.onAcknowledge,
     this.onAnalyze,
     this.isAcknowledging = false,
+    this.olderAlertsCount = 0,
     this.actionTaken,
+    this.acknowledgedBy,
   }) : super(key: key);
 
   // Helper to get icon based on type.
@@ -56,7 +60,9 @@ class AlertWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Define styles based on isAcknowledged status.
+    final bool isSuperseded = isAcknowledged && actionTaken != null && actionTaken!.contains('No actions taken');
+    
+    // Define styles based on isAcknowledged and superseded status.
     final containerColor = isAcknowledged ? const Color(0xFF004418) : AppColor.PRIMARY_ALERTS;
     final borderColor = isAcknowledged ? const Color(0xFF00290C) : AppColor.PRIMARY;
     final messageFontWeight = isAcknowledged ? FontWeight.normal : FontWeight.w600;
@@ -64,7 +70,7 @@ class AlertWidget extends StatelessWidget {
     return GestureDetector(
       onTap: onAnalyze,
       child: Opacity(
-        opacity: isAcknowledged ? 0.7 : 1.0,
+        opacity: isAcknowledged ? (isSuperseded ? 0.5 : 0.7) : 1.0,
         child: Container(
           width: double.infinity,
           decoration: BoxDecoration(
@@ -112,21 +118,88 @@ class AlertWidget extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 5),
-                    Text(
-                      alertDate,
-                      style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: 12),
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      children: [
+                        Text(
+                          alertDate,
+                          style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: 12),
+                        ),
+                        if (olderAlertsCount > 0 && !isAcknowledged)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.2),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.layers, color: Colors.orangeAccent, size: 12),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '+$olderAlertsCount Similar',
+                                  style: const TextStyle(color: Colors.orangeAccent, fontSize: 11, fontWeight: FontWeight.bold),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
                     ),
+                    if (isAcknowledged && acknowledgedBy != null && acknowledgedBy!.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8.0),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              isSuperseded ? Icons.person_outline : Icons.person, 
+                              color: Colors.white.withOpacity(0.8), 
+                              size: 16,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                acknowledgedBy!,
+                                style: TextStyle(
+                                  color: Colors.white.withOpacity(0.9),
+                                  fontSize: 12,
+                                  fontStyle: isSuperseded ? FontStyle.italic : FontStyle.normal,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     if (isAcknowledged && actionTaken != null && actionTaken!.isNotEmpty)
                       Padding(
-                        padding: const EdgeInsets.only(top: 6.0),
-                        child: RichText(
-                          text: TextSpan(
-                            style: TextStyle(color: Colors.white.withOpacity(0.9), fontSize: 12),
-                            children: <TextSpan>[
-                              const TextSpan(text: 'Actions Taken: ', style: TextStyle(fontWeight: FontWeight.bold)),
-                              TextSpan(text: actionTaken!.join(', ')),
-                            ],
-                          ),
+                        padding: const EdgeInsets.only(top: 4.0),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              isSuperseded ? Icons.remove_circle_outline : Icons.build_circle_outlined,
+                              color: Colors.white.withOpacity(0.8),
+                              size: 16,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: RichText(
+                                text: TextSpan(
+                                  style: TextStyle(color: Colors.white.withOpacity(0.9), fontSize: 12),
+                                  children: <TextSpan>[
+                                    TextSpan(
+                                      text: actionTaken!.join(', '),
+                                      style: TextStyle(fontStyle: isSuperseded ? FontStyle.italic : FontStyle.normal),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                   ],
@@ -168,12 +241,12 @@ class AlertWidget extends StatelessWidget {
                               width: 40,
                               height: 40,
                               decoration: BoxDecoration(
-                                color: Colors.greenAccent,
+                                color: isSuperseded ? Colors.orangeAccent : Colors.greenAccent,
                                 borderRadius: BorderRadius.circular(10),
                               ),
-                              child: const Icon(
-                                Icons.check,
-                                color: Color(0xFF004418),
+                              child: Icon(
+                                isSuperseded ? Icons.remove : Icons.check,
+                                color: const Color(0xFF004418),
                                 size: 24,
                               ),
                             ),
